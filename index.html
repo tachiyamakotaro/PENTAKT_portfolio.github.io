@@ -380,7 +380,9 @@ code {
 <li><a href="#%E3%82%A2%E3%83%81%E3%83%BC%E3%83%96%E3%83%A1%E3%83%B3%E3%83%88%E9%81%94%E6%88%90%E9%80%9A%E7%9F%A5%E3%82%A2%E3%83%8B%E3%83%A1%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3">アチーブメント達成通知アニメーション</a></li>
 <li><a href="#%E3%82%B5%E3%82%A6%E3%83%B3%E3%83%89%E3%83%9E%E3%83%8D%E3%83%BC%E3%82%B8%E3%83%A3%E3%83%BCsoundmanager">サウンドマネージャー（SoundManager）</a></li>
 <li><a href="#%E3%82%A2%E3%83%97%E3%83%AA%E3%82%B1%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3%E3%82%AF%E3%83%A9%E3%82%B9">アプリケーションクラス</a></li>
-<li><a href="#%E3%83%95%E3%82%A7%E3%83%BC%E3%83%89%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0">フェードシステム</a>
+<li><a href="#%E3%83%95%E3%82%A7%E3%83%BC%E3%83%89%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0">フェードシステム</a></li>
+<li><a href="#%E3%83%90%E3%82%A4%E3%83%8A%E3%83%AA">バイナリ</a></li>
+<li><a href="#imgui">IMGUI</a>
 <br><br><br><br></li>
 </ul>
 </li>
@@ -427,7 +429,7 @@ code {
 </tr>
 <tr>
 <td style="text-align:left">製作期間</td>
-<td style="text-align:left">2025年4月～現在</td>
+<td style="text-align:left">2026年4月～現在</td>
 </tr>
 <tr>
 <td style="text-align:left">ゲームジャンル</td>
@@ -647,8 +649,48 @@ Application::~<span class="hljs-built_in">Application</span>()
 アプリケーション起動時の初期化負荷を分散させるため、ローディングサークルのスプライト生成には遅延初期化（Lazy Initialization）を採用し、初回呼び出し時にのみメモリを確保する設計にしています。</p>
 <h3 id="フレームレートに依存しない滑らかな演出">フレームレートに依存しない滑らかな演出</h3>
 <p>データロードによる高負荷で処理落ち（フレームレートの低下）が発生した場合でも、ロード中の演出速度が乱れない工夫を施しています。
-前フレームからの経過時間（DeltaTime）を回転の計算に乗算することで、<strong>フレームレートの変動に影響されず、ローディングサークルが常に滑らかに一定速度で回転し続ける仕様</strong>を実現し、製品クオリティのユーザー体験を維持しました。<br><br><br><br>
-<a href="#%E7%9B%AE%E6%AC%A1">目次に戻る</a></p>
+前フレームからの経過時間（DeltaTime）を回転の計算に乗算することで、<strong>フレームレートの変動に影響されず、ローディングサークルが常に滑らかに一定速度で回転し続ける仕様</strong>を実現し、製品クオリティのユーザー体験を維持しました。<br><br><br><br></p>
+<h2 id="バイナリ">バイナリ</h2>
+<p>ゲームのステータスを管理するパラメーターを、JSONからバイナリ形式へ一括変換するPythonスクリプトと、それをC++側で読み込むシステムを設計・実装しました。</p>
+<h3 id="導入の経緯と目的">導入の経緯と目的</h3>
+<p>JSONをC++で読み込む際は、フィールドの数だけjson[&quot;key&quot;].get<float>()といったコードを手書きする必要があり、パラメーターの種類が増えるほど読み込み処理が肥大化するという課題がありました。また、テキストベースのJSONはパースにCPUコストがかかります。
+これらの問題を解決するため、「Pythonで事前にバイナリへ変換し、C++ではメモリにそのまま流し込む」 という方式を採用しました。</p>
+<h3 id="python変換スクリプトparameterconvertpy">Python変換スクリプト（ParameterConvert.py）</h3>
+<p>スクリプトはJSONファイルを読み込み、C++の構造体のメモリレイアウト（継承順・フィールド順）に厳密に合わせた形式でstruct.packを使ってバイト列に変換し、.binファイルとして書き出します。
+先頭4バイトに要素数を書き込み、以降に各要素のデータを連続して並べることで、C++側がインデックスアクセスできるシンプルな構造にしています。ファイル名とパック関数を対応付けた「ルールブック」方式を採用したことで、対象フォルダ以下のJSONを自動で走査・変換でき、新しいパラメーターを追加する際もルールブックに1行追記するだけで対応できます。</p>
+<h3 id="c側の読み込みloadparameterbinary">C++側の読み込み（LoadParameterBinary）</h3>
+<p>ParameterManager::LoadParameterBinary<T>() は、バイナリファイルを開いて先頭の要素数を読み取り、あとはそのバイト列を構造体へ直接流し込みます。
+ここで重要なのが、vptrやホットリロード用のstd::stringを破壊しないよう、ベースクラスのサイズ分だけポインタを進めた位置からのみデータを書き込む という設計です。これにより、継承関係を持つパラメーター構造体でも安全にバイナリ読み込みが行えます。</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> BASE_SIZE = <span class="hljs-built_in">sizeof</span>(core::IMasterParameter);
+<span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> DATA_SIZE = <span class="hljs-built_in">sizeof</span>(T) - BASE_SIZE;
+<span class="hljs-comment">// vptrやホットリロード用変数を上書きしないよう、</span>
+<span class="hljs-comment">// ベースクラス分だけポインタを進めた位置からデータを丸呑みする</span>
+<span class="hljs-type">char</span>* dataHead = <span class="hljs-built_in">reinterpret_cast</span>&lt;<span class="hljs-type">char</span>*&gt;(parameter) + BASE_SIZE;
+ifs.<span class="hljs-built_in">read</span>(dataHead, DATA_SIZE);
+</div></code></pre>
+<p>この設計によって、ステータスの読み込み処理はテンプレート1行に圧縮され、フィールドごとの手書きコードが不要になった上、テキストパースを行わないためロード速度も向上しました。</p>
+<pre class="hljs"><code><div>DaddyPenguinStatus::<span class="hljs-built_in">DaddyPenguinStatus</span>()
+	: <span class="hljs-built_in">m_enableCommandRange</span>(<span class="hljs-number">0.0f</span>)
+{
+	<span class="hljs-comment">// 外部ファイルを読み込み</span>
+	core::ParameterManager::<span class="hljs-built_in">Get</span>()-&gt;<span class="hljs-built_in">LoadParameterBinary</span>&lt;MasterDaddyPenguinParameter&gt;(
+		PARAMETER_BINARY_FILE_PATH
+	);
+}
+</div></code></pre>
+<p><br><br><br><br></p>
+<h2 id="imgui">IMGUI</h2>
+<p>デバッグ中にゲーム上にウィンドウを表示し、各オブジェクトのステータスをリアルタイムで確認・変更できるデバッグウィンドウシステム（DebugWindow）を設計・実装しました。</p>
+<img src="./images/IMGUI1.gif" width="45%">
+<h3 id="設計の核心registerunregister-パターン">設計の核心：Register/Unregister パターン</h3>
+<p>デバッグ情報を一か所に集約するにあたり、「DebugWindowがクラスの内部事情を知る必要がない」ことを最優先に設計しました。
+各クラスは自身のコンストラクタでRegister()を呼び、表示したいImGuiウィジェットをラムダ式で渡すだけで、自動的にデバッグウィンドウ内のセクションとして追加されます。デストラクタではUnregister()を呼ぶことで、オブジェクトが破棄されても安全にセクションが削除され、解放済みメモリへのアクセスを防げる構造になっています。
+新たにデバッグUIを追加したいクラスは、DebugWindowの実装に一切触れることなく独立して登録でき、チーム開発での並行実装との相性も良い設計です。</p>
+<h3 id="マウス中クリックによる表示非表示の切り替え">マウス中クリックによる表示・非表示の切り替え</h3>
+<p>ImGui::GetIO().MouseClicked[ImGuiMouseButton_Middle]を毎フレーム検知することで、マウスホイールクリック一発でウィンドウの表示・非表示を瞬時に切り替えられる機能を実装しました。デバッグ中にゲーム画面を確認したいとき、キーボードに手を伸ばさずとも直感的に切り替えられるため、デバッグ作業の手数を減らすことができます。</p>
+<img src="./images/IMGUI2.gif" width="45%">
+<p><br><br><br><br></p>
+<p><a href="#%E7%9B%AE%E6%AC%A1">目次に戻る</a></p>
 
 </body>
 </html>
