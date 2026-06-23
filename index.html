@@ -658,6 +658,26 @@ Application::~<span class="hljs-built_in">Application</span>()
 <h3 id="python変換スクリプトparameterconvertpy">Python変換スクリプト（ParameterConvert.py）</h3>
 <p>スクリプトはJSONファイルを読み込み、C++の構造体のメモリレイアウト（継承順・フィールド順）に厳密に合わせた形式でstruct.packを使ってバイト列に変換し、.binファイルとして書き出します。
 先頭4バイトに要素数を書き込み、以降に各要素のデータを連続して並べることで、C++側がインデックスアクセスできるシンプルな構造にしています。ファイル名とパック関数を対応付けた「ルールブック」方式を採用したことで、対象フォルダ以下のJSONを自動で走査・変換でき、新しいパラメーターを追加する際もルールブックに1行追記するだけで対応できます。</p>
+<pre class="hljs"><code><div><span class="hljs-function">def <span class="hljs-title">pack_enemy_parameter</span><span class="hljs-params">(data)</span>:
+    return struct.pack(
+       <span class="hljs-string">&quot;&lt;fffffifff&quot;</span>,
+        float(data.get(<span class="hljs-string">&quot;runSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),         
+        float(data.get(<span class="hljs-string">&quot;swimSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),        
+        float(data.get(<span class="hljs-string">&quot;radius&quot;</span>, <span class="hljs-number">0.0</span>)),           
+        float(data.get(<span class="hljs-string">&quot;height&quot;</span>, <span class="hljs-number">0.0</span>)),           
+        float(data.get(<span class="hljs-string">&quot;walkSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),        
+        int(data.get(<span class="hljs-string">&quot;maxEat&quot;</span>, <span class="hljs-number">0</span>)),               
+        float(data.get(<span class="hljs-string">&quot;maxStamina&quot;</span>, <span class="hljs-number">0.0</span>)),       
+        float(data.get(<span class="hljs-string">&quot;staminaDrainRate&quot;</span>, <span class="hljs-number">0.0</span>)), 
+        float(data.get(<span class="hljs-string">&quot;lostChaseDistance&quot;</span>, <span class="hljs-number">0.0</span>)) 
+    )
+
+	
+RULE_BOOK =</span> {
+    <span class="hljs-string">&quot;EnemyParameter&quot;</span>:           pack_enemy_parameter,
+}
+
+</div></code></pre>
 <h3 id="c側の読み込みloadparameterbinary">C++側の読み込み（LoadParameterBinary）</h3>
 <p>ParameterManager::LoadParameterBinary<T>() は、バイナリファイルを開いて先頭の要素数を読み取り、あとはそのバイト列を構造体へ直接流し込みます。
 ここで重要なのが、vptrやホットリロード用のstd::stringを破壊しないよう、ベースクラスのサイズ分だけポインタを進めた位置からのみデータを書き込む という設計です。これにより、継承関係を持つパラメーター構造体でも安全にバイナリ読み込みが行えます。</p>

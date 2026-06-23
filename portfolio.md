@@ -327,6 +327,27 @@ JSONをC++で読み込む際は、フィールドの数だけjson["key"].get<flo
 ### Python変換スクリプト（ParameterConvert.py）
 スクリプトはJSONファイルを読み込み、C++の構造体のメモリレイアウト（継承順・フィールド順）に厳密に合わせた形式でstruct.packを使ってバイト列に変換し、.binファイルとして書き出します。
 先頭4バイトに要素数を書き込み、以降に各要素のデータを連続して並べることで、C++側がインデックスアクセスできるシンプルな構造にしています。ファイル名とパック関数を対応付けた「ルールブック」方式を採用したことで、対象フォルダ以下のJSONを自動で走査・変換でき、新しいパラメーターを追加する際もルールブックに1行追記するだけで対応できます。
+```cpp
+def pack_enemy_parameter(data):
+    return struct.pack(
+       "<fffffifff",
+        float(data.get("runSpeed", 0.0)),         
+        float(data.get("swimSpeed", 0.0)),        
+        float(data.get("radius", 0.0)),           
+        float(data.get("height", 0.0)),           
+        float(data.get("walkSpeed", 0.0)),        
+        int(data.get("maxEat", 0)),               
+        float(data.get("maxStamina", 0.0)),       
+        float(data.get("staminaDrainRate", 0.0)), 
+        float(data.get("lostChaseDistance", 0.0)) 
+    )
+
+	
+RULE_BOOK = {
+    "EnemyParameter":           pack_enemy_parameter,
+}
+
+```
 
 ### C++側の読み込み（LoadParameterBinary）
 ParameterManager::LoadParameterBinary<T>() は、バイナリファイルを開いて先頭の要素数を読み取り、あとはそのバイト列を構造体へ直接流し込みます。
