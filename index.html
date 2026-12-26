@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>portfolio (4).md</title>
+<title>portfolio.md</title>
 <meta http-equiv="Content-type" content="text/html;charset=UTF-8">
 
 <style>
@@ -591,56 +591,17 @@ Raycastは小さな隙間をすり抜けてしまう弱点もありますが、<
 <br>
 <img src="./images/sound_concurrent_limit.png" width="45%">
 <h3 id="自動ガベージコレクション">自動ガベージコレクション</h3>
-<p>毎フレームの更新処理にて、再生が終了したオーディオソースを自動検知してメモリから解放し、メモリリークを徹底的に防ぐ設計にしています。</p>
-<pre class="hljs"><code><div><span class="hljs-comment">/** SEリストから再生していないものがあれば削除する */</span>
-std::vector&lt;SEHandle&gt; eraseSEList;
-<span class="hljs-keyword">for</span> (<span class="hljs-keyword">auto</span>&amp; it : m_seList) {
-	<span class="hljs-type">const</span> <span class="hljs-keyword">auto</span> key = it.first;
-	<span class="hljs-keyword">auto</span>* se = it.second;
-	<span class="hljs-keyword">if</span> (!se-&gt;<span class="hljs-built_in">IsPlaying</span>()) {
-		eraseSEList.<span class="hljs-built_in">push_back</span>(key);
-		<span class="hljs-built_in">DeleteGO</span>(se);
-	}
-}
-<span class="hljs-keyword">for</span> (<span class="hljs-type">const</span> <span class="hljs-keyword">auto</span>&amp; key : eraseSEList) {
-	m_seList.<span class="hljs-built_in">erase</span>(key);
-	m_seHandleKindMap.<span class="hljs-built_in">erase</span>(key);
-}
-</div></code></pre>
-<img src="./images/sound_GC.png" height="40%">
+<p>毎フレームの更新処理にて、再生が終了したオーディオソースを自動検知してメモリから解放し、メモリリークを徹底的に防ぐ設計にしています。
+<img src="./images/flow_sound_gc.png" alt="SoundManager.cppの流れ図" width="60%">
+<img src="./images/sound_GC.png" height="40%"></p>
 <h2 id="アプリケーションクラス">アプリケーションクラス</h2>
 <p>ゲームのメインループと、各種マネージャーのライフサイクルを一元管理する <code>Application</code> クラスを実装しました。</p>
 <h3 id="チーム開発のための管理基盤存在意義">チーム開発のための管理基盤（存在意義）</h3>
 <p>既存のシステムに処理を任せきりにするのではなく、<strong>「自分たちでゲーム全体の処理フロー（初期化・更新・描画・破棄）を完全に統制・把握しやすくするため」<strong>に、アプリケーションの根幹となる独立した管理クラスを用意しました。
-コンストラクタで各種マネージャーのインスタンス化を実行し、デストラクタでは</strong>その逆順で確実に破棄・解放処理を実行</strong>しています。
-システムや機能が今後どれだけ拡張されても、このクラスを見れば全体の実行順序や依存関係が一目で把握できるように設計し、マネージャー間の解放順の狂いによるダングリングポインタなどの重大なエラーを構造的に防止しました。</p>
-<pre class="hljs"><code><div>Application::<span class="hljs-built_in">Application</span>()
-{
-	nsBeastEngine::nsCollision::PhysicsWorld::<span class="hljs-built_in">Initialize</span>();
-	nsBeastEngine::OcclusionDitherManager::<span class="hljs-built_in">Initialize</span>();
-	camera::CameraManager::<span class="hljs-built_in">CreateInstance</span>();
-	core::ParameterManager::<span class="hljs-built_in">CreateInstance</span>();
-	core::Fade::<span class="hljs-built_in">Create</span>();
-	SoundManager::<span class="hljs-built_in">CreateInstance</span>();
-	NoiseManager::<span class="hljs-built_in">CreateInstance</span>();
-	SceneManager::<span class="hljs-built_in">CreateInstance</span>();
-	EffectManager::<span class="hljs-built_in">CreateInstance</span>();
-}
-
-Application::~<span class="hljs-built_in">Application</span>()
-{
-	SceneManager::<span class="hljs-built_in">DestroyInstance</span>();
-	NoiseManager::<span class="hljs-built_in">DestroyInstance</span>();
-	SoundManager::<span class="hljs-built_in">DestroyInstance</span>();
-	EffectManager::<span class="hljs-built_in">DestroyInstance</span>();
-	camera::CameraManager::<span class="hljs-built_in">DestroyInstance</span>();
-	core::ParameterManager::<span class="hljs-built_in">DestroyInstance</span>();
-	core::Fade::<span class="hljs-built_in">Delete</span>();
-	nsBeastEngine::nsCollision::PhysicsWorld::<span class="hljs-built_in">Finalize</span>();
-	nsBeastEngine::OcclusionDitherManager::<span class="hljs-built_in">Finalize</span>();
-}
-</div></code></pre>
-<p><br><br><br><br></p>
+コンストラクタで各種マネージャーのインスタンス化を実行し、デストラクタでは</strong>依存関係を考慮した順番で確実に破棄・解放処理を実行</strong>しています。
+システムや機能が今後どれだけ拡張されても、このクラスを見れば全体の実行順序や依存関係が一目で把握できるように設計し、マネージャー間の解放順の狂いによるダングリングポインタなどの重大なエラーを構造的に防止しました。
+<img src="./images/flow_application.png" alt="application.cppの流れ図" width="60%">
+<br><br><br><br></p>
 <h2 id="フェードシステム">フェードシステム</h2>
 <img src="./images/fade_transition.gif" width="45%">
 <p>シーンが切り替わる際のロード画面のフェードイン・フェードアウト処理を統括するシステムを実装しました。</p>
@@ -657,47 +618,14 @@ Application::~<span class="hljs-built_in">Application</span>()
 これらの問題を解決するため、「Pythonで事前にバイナリへ変換し、C++ではメモリにそのまま流し込む」 という方式を採用しました。</p>
 <h3 id="python変換スクリプトparameterconvertpy">Python変換スクリプト（ParameterConvert.py）</h3>
 <p>スクリプトはJSONファイルを読み込み、C++の構造体のメモリレイアウト（継承順・フィールド順）に厳密に合わせた形式でstruct.packを使ってバイト列に変換し、.binファイルとして書き出します。
-先頭4バイトに要素数を書き込み、以降に各要素のデータを連続して並べることで、C++側がインデックスアクセスできるシンプルな構造にしています。ファイル名とパック関数を対応付けた「ルールブック」方式を採用したことで、対象フォルダ以下のJSONを自動で走査・変換でき、新しいパラメーターを追加する際もルールブックに1行追記するだけで対応できます。</p>
-<pre class="hljs"><code><div><span class="hljs-function">def <span class="hljs-title">pack_enemy_parameter</span><span class="hljs-params">(data)</span>:
-    return struct.pack(
-       <span class="hljs-string">&quot;&lt;fffffifff&quot;</span>,
-        float(data.get(<span class="hljs-string">&quot;runSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),         
-        float(data.get(<span class="hljs-string">&quot;swimSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),        
-        float(data.get(<span class="hljs-string">&quot;radius&quot;</span>, <span class="hljs-number">0.0</span>)),           
-        float(data.get(<span class="hljs-string">&quot;height&quot;</span>, <span class="hljs-number">0.0</span>)),           
-        float(data.get(<span class="hljs-string">&quot;walkSpeed&quot;</span>, <span class="hljs-number">0.0</span>)),        
-        int(data.get(<span class="hljs-string">&quot;maxEat&quot;</span>, <span class="hljs-number">0</span>)),               
-        float(data.get(<span class="hljs-string">&quot;maxStamina&quot;</span>, <span class="hljs-number">0.0</span>)),       
-        float(data.get(<span class="hljs-string">&quot;staminaDrainRate&quot;</span>, <span class="hljs-number">0.0</span>)), 
-        float(data.get(<span class="hljs-string">&quot;lostChaseDistance&quot;</span>, <span class="hljs-number">0.0</span>)) 
-    )
-
-	
-RULE_BOOK =</span> {
-    <span class="hljs-string">&quot;EnemyParameter&quot;</span>:           pack_enemy_parameter,
-}
-
-</div></code></pre>
+先頭4バイトに要素数を書き込み、以降に各要素のデータを連続して並べることで、C++側がインデックスアクセスできるシンプルな構造にしています。ファイル名とパック関数を対応付けた「ルールブック」方式を採用したことで、対象フォルダ以下のJSONを自動で走査・変換でき、新しいパラメーターを追加する際もルールブックに1行追記するだけで対応できます。
+<img src="./images/flow_parameter_convert.png" alt="ParameterConvert.pyの流れ図" width="60%"></p>
 <h3 id="c側の読み込みloadparameterbinary">C++側の読み込み（LoadParameterBinary）</h3>
 <p>ParameterManager::LoadParameterBinary<T>() は、バイナリファイルを開いて先頭の要素数を読み取り、あとはそのバイト列を構造体へ直接流し込みます。
-ここで重要なのが、vptrやホットリロード用のstd::stringを破壊しないよう、ベースクラスのサイズ分だけポインタを進めた位置からのみデータを書き込む という設計です。これにより、継承関係を持つパラメーター構造体でも安全にバイナリ読み込みが行えます。</p>
-<pre class="hljs"><code><div><span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> BASE_SIZE = <span class="hljs-built_in">sizeof</span>(core::IMasterParameter);
-<span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> DATA_SIZE = <span class="hljs-built_in">sizeof</span>(T) - BASE_SIZE;
-<span class="hljs-comment">// vptrやホットリロード用変数を上書きしないよう、</span>
-<span class="hljs-comment">// ベースクラス分だけポインタを進めた位置からデータを丸呑みする</span>
-<span class="hljs-type">char</span>* dataHead = <span class="hljs-built_in">reinterpret_cast</span>&lt;<span class="hljs-type">char</span>*&gt;(parameter) + BASE_SIZE;
-ifs.<span class="hljs-built_in">read</span>(dataHead, DATA_SIZE);
-</div></code></pre>
-<p>この設計によって、ステータスの読み込み処理はテンプレート1行に圧縮され、フィールドごとの手書きコードが不要になった上、テキストパースを行わないためロード速度も向上しました。</p>
-<pre class="hljs"><code><div>DaddyPenguinStatus::<span class="hljs-built_in">DaddyPenguinStatus</span>()
-	: <span class="hljs-built_in">m_enableCommandRange</span>(<span class="hljs-number">0.0f</span>)
-{
-	<span class="hljs-comment">// 外部ファイルを読み込み</span>
-	core::ParameterManager::<span class="hljs-built_in">Get</span>()-&gt;<span class="hljs-built_in">LoadParameterBinary</span>&lt;MasterDaddyPenguinParameter&gt;(
-		PARAMETER_BINARY_FILE_PATH
-	);
-}
-</div></code></pre>
+ここで重要なのが、vptrやホットリロード用のstd::stringを破壊しないよう、ベースクラスのサイズ分だけポインタを進めた位置からのみデータを書き込む という設計です。これにより、継承関係を持つパラメーター構造体でも安全にバイナリ読み込みが行えます。
+<img src="./images/flow_load_binary.png" alt="ParameterManager (LoadParameterBinary)の流れ図" width="60%">
+この設計によって、ステータスの読み込み処理はテンプレート1行に圧縮され、フィールドごとの手書きコードが不要になった上、テキストパースを行わないためロード速度も向上しました。
+<img src="./images/flow_daddy_status.png" alt="DaddyPenguinStatus.cppの流れ図" width="60%"></p>
 <p><br><br><br><br></p>
 <h2 id="imgui">IMGUI</h2>
 <p>デバッグ中にゲーム上にウィンドウを表示し、各オブジェクトのステータスをリアルタイムで確認・変更できるデバッグウィンドウシステム（DebugWindow）を設計・実装しました。</p>
